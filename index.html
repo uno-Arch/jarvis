@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JARVIS MVP - 任务拆分文档</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-primary: #0a0e1a;
+    --bg-secondary: #0f1626;
+    --bg-card: #131b2e;
+    --bg-card-hover: #182238;
+    --border: #1f2a44;
+    --border-active: #00d4ff;
+    --accent: #00d4ff;
+    --accent-glow: rgba(0, 212, 255, 0.4);
+    --accent-purple: #b026ff;
+    --text-primary: #e8eef9;
+    --text-secondary: #8b96b0;
+    --text-muted: #5a6680;
+    --success: #00ff9d;
+    --warning: #ffaa00;
+    --danger: #ff3860;
+    --p0: #ff3860;
+    --p1: #ffaa00;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    line-height: 1.6;
+    overflow-x: hidden;
+    position: relative;
+    min-height: 100vh;
+  }
+
+  /* 扫描线背景 */
+  body::before {
+    content: '';
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background:
+      linear-gradient(rgba(0, 212, 255, 0.03) 1px, transparent 1px) 0 0 / 100% 4px,
+      radial-gradient(ellipse at top, rgba(0, 212, 255, 0.08), transparent 60%);
+    pointer-events: none;
+    z-index: 0;
+    animation: scanline 8s linear infinite;
+  }
+
+  @keyframes scanline {
+    0% { background-position: 0 0, 0 0; }
+    100% { background-position: 0 100px, 0 0; }
+  }
+
+  /* 四角装饰 */
+  .corner {
+    position: fixed;
+    width: 40px;
+    height: 40px;
+    border-color: var(--accent);
+    z-index: 100;
+    pointer-events: none;
+  }
+  .corner.tl { top: 16px; left: 16px; border-top: 2px solid; border-left: 2px solid; }
+  .corner.tr { top: 16px; right: 16px; border-top: 2px solid; border-right: 2px solid; }
+  .corner.bl { bottom: 16px; left: 16px; border-bottom: 2px solid; border-left: 2px solid; }
+  .corner.br { bottom: 16px; right: 16px; border-bottom: 2px solid; border-right: 2px solid; }
+
+  /* 状态标签 */
+  .status-tag {
+    position: fixed;
+    top: 20px;
+    right: 72px;
+    font-family: 'Orbitron', monospace;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: var(--success);
+    padding: 6px 14px;
+    border: 1px solid var(--success);
+    border-radius: 2px;
+    background: rgba(0, 255, 157, 0.08);
+    z-index: 100;
+    box-shadow: 0 0 12px rgba(0, 255, 157, 0.3);
+  }
+  .status-tag::before {
+    content: '●';
+    margin-right: 8px;
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  .container {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 80px 32px 80px;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Hero */
+  .hero {
+    text-align: center;
+    margin-bottom: 80px;
+    padding: 60px 0;
+    position: relative;
+  }
+  .hero::before {
+    content: '';
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: 600px;
+    height: 600px;
+    border: 1px solid rgba(0, 212, 255, 0.1);
+    border-radius: 50%;
+    animation: rotate 30s linear infinite;
+  }
+  .hero::after {
+    content: '';
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: 400px;
+    height: 400px;
+    border: 1px dashed rgba(0, 212, 255, 0.08);
+    border-radius: 50%;
+    animation: rotate 20s linear infinite reverse;
+  }
+  @keyframes rotate {
+    from { transform: translate(-50%, -50%) rotate(0deg); }
+    to { transform: translate(-50%, -50%) rotate(360deg); }
+  }
+
+  .hero h1 {
+    font-family: 'Orbitron', monospace;
+    font-size: 64px;
+    font-weight: 900;
+    letter-spacing: 8px;
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent-purple) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 16px;
+    position: relative;
+    z-index: 2;
+  }
+  .hero .subtitle {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 14px;
+    color: var(--text-secondary);
+    letter-spacing: 3px;
+    margin-bottom: 32px;
+    position: relative;
+    z-index: 2;
+  }
+  .hero .meta {
+    display: inline-flex;
+    gap: 32px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: var(--text-muted);
+    position: relative;
+    z-index: 2;
+  }
+  .hero .meta span strong {
+    color: var(--accent);
+    margin-right: 8px;
+  }
+
+  /* Section */
+  section {
+    margin-bottom: 80px;
+  }
+  .section-title {
+    font-family: 'Orbitron', monospace;
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--accent);
+    margin-bottom: 32px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .section-title::before {
+    content: '';
+    width: 4px;
+    height: 24px;
+    background: var(--accent);
+    box-shadow: 0 0 12px var(--accent-glow);
+  }
+
+  /* Layer 总览 */
+  .layers-grid {
+    display: grid;
+    gap: 20px;
+  }
+  .layer-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 24px;
+    transition: all 0.3s ease;
+    position: relative;
+    overflow: hidden;
+  }
+  .layer-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    width: 3px;
+    height: 100%;
+    background: var(--accent);
+  }
+  .layer-card:hover {
+    background: var(--bg-card-hover);
+    border-color: var(--accent);
+    transform: translateX(4px);
+  }
+  .layer-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+  .layer-name {
+    font-family: 'Orbitron', monospace;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--accent);
+    letter-spacing: 1px;
+  }
+  .layer-badge {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--text-muted);
+    padding: 2px 8px;
+    border: 1px solid var(--border);
+    border-radius: 2px;
+  }
+  .layer-tasks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .task-chip {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    padding: 6px 12px;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    color: var(--text-secondary);
+    transition: all 0.2s;
+    cursor: pointer;
+    text-decoration: none;
+  }
+  .task-chip:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(0, 212, 255, 0.08);
+  }
+
+  /* Task Card */
+  .tasks-container {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+    gap: 20px;
+  }
+  .task-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 24px;
+    transition: all 0.3s ease;
+    position: relative;
+    overflow: hidden;
+  }
+  .task-card:hover {
+    border-color: var(--accent);
+    background: var(--bg-card-hover);
+    box-shadow: 0 4px 24px rgba(0, 212, 255, 0.15);
+    transform: translateY(-2px);
+  }
+  .task-card::after {
+    content: '';
+    position: absolute;
+    top: 0; right: 0;
+    width: 60px; height: 60px;
+    background: linear-gradient(135deg, transparent 50%, rgba(0, 212, 255, 0.05) 50%);
+  }
+  .task-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .task-id {
+    font-family: 'Orbitron', monospace;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--accent);
+  }
+  .task-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin-bottom: 16px;
+    line-height: 1.4;
+  }
+  .priority-badge {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 2px;
+    letter-spacing: 1px;
+  }
+  .priority-badge.p0 {
+    background: rgba(255, 56, 96, 0.15);
+    color: var(--p0);
+    border: 1px solid var(--p0);
+  }
+  .priority-badge.p1 {
+    background: rgba(255, 170, 0, 0.15);
+    color: var(--p1);
+    border: 1px solid var(--p1);
+  }
+  .task-meta {
+    display: grid;
+    gap: 10px;
+    font-size: 13px;
+  }
+  .meta-row {
+    display: grid;
+    grid-template-columns: 80px 1fr;
+    gap: 12px;
+  }
+  .meta-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    padding-top: 2px;
+  }
+  .meta-value {
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  .meta-value.acceptance {
+    color: var(--text-primary);
+    background: var(--bg-secondary);
+    padding: 8px 12px;
+    border-left: 2px solid var(--accent);
+    border-radius: 2px;
+    font-size: 12px;
+  }
+  .deps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .dep-tag {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    padding: 2px 8px;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    color: var(--text-secondary);
+  }
+  .dep-tag.pre { border-color: rgba(255, 170, 0, 0.3); color: var(--warning); }
+  .dep-tag.post { border-color: rgba(0, 212, 255, 0.3); color: var(--accent); }
+  .dep-tag.none { color: var(--text-muted); }
+
+  /* Roadmap */
+  .roadmap {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 32px;
+    position: relative;
+  }
+  .roadmap-week {
+    margin-bottom: 32px;
+  }
+  .roadmap-week:last-child { margin-bottom: 0; }
+  .week-title {
+    font-family: 'Orbitron', monospace;
+    font-size: 16px;
+    color: var(--accent);
+    margin-bottom: 16px;
+    padding-left: 16px;
+    border-left: 3px solid var(--accent);
+  }
+  .week-content {
+    padding-left: 19px;
+    border-left: 1px dashed var(--border);
+    margin-left: 4px;
+  }
+  .week-day {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    color: var(--text-secondary);
+    padding: 6px 0;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .week-day::before {
+    content: '';
+    width: 8px; height: 8px;
+    background: var(--accent);
+    border-radius: 50%;
+    margin-left: -24px;
+    box-shadow: 0 0 8px var(--accent-glow);
+  }
+  .week-day strong {
+    color: var(--text-primary);
+    margin-right: 8px;
+  }
+
+  /* Quality Gate */
+  .quality-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 20px;
+  }
+  .quality-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 24px;
+  }
+  .quality-card h4 {
+    font-family: 'Orbitron', monospace;
+    font-size: 14px;
+    color: var(--accent);
+    margin-bottom: 16px;
+    letter-spacing: 1px;
+  }
+  .quality-list {
+    list-style: none;
+  }
+  .quality-list li {
+    font-size: 13px;
+    color: var(--text-secondary);
+    padding: 6px 0;
+    padding-left: 24px;
+    position: relative;
+  }
+  .quality-list li::before {
+    content: '✓';
+    position: absolute;
+    left: 0;
+    color: var(--success);
+    font-weight: 700;
+  }
+  .quality-list li.pending::before {
+    content: '○';
+    color: var(--text-muted);
+  }
+
+  /* Stats */
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 20px;
+    margin-bottom: 60px;
+  }
+  .stat-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 24px;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+  .stat-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  }
+  .stat-value {
+    font-family: 'Orbitron', monospace;
+    font-size: 36px;
+    font-weight: 900;
+    color: var(--accent);
+    line-height: 1;
+    margin-bottom: 8px;
+  }
+  .stat-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 2px;
+  }
+
+  /* 滚动条 */
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: var(--bg-secondary); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 0; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+
+  /* Nav */
+  .nav {
+    position: fixed;
+    top: 20px;
+    left: 72px;
+    z-index: 100;
+    display: flex;
+    gap: 8px;
+  }
+  .nav a {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--text-muted);
+    text-decoration: none;
+    padding: 6px 12px;
+    border: 1px solid transparent;
+    border-radius: 2px;
+    transition: all 0.2s;
+  }
+  .nav a:hover {
+    color: var(--accent);
+    border-color: var(--accent);
+    background: rgba(0, 212, 255, 0.08);
+  }
+
+  @media (max-width: 768px) {
+    .hero h1 { font-size: 36px; letter-spacing: 4px; }
+    .container { padding: 60px 16px; }
+    .tasks-container { grid-template-columns: 1fr; }
+    .nav { display: none; }
+    .status-tag { right: 16px; font-size: 10px; }
+  }
+</style>
+</head>
+<body>
+  <div class="corner tl"></div>
+  <div class="corner tr"></div>
+  <div class="corner bl"></div>
+  <div class="corner br"></div>
+  <div class="status-tag">JARVIS ONLINE</div>
+
+  <nav class="nav">
+    <a href="#overview">总览</a>
+    <a href="#layers">层级</a>
+    <a href="#tasks">任务</a>
+    <a href="#roadmap">路线图</a>
+    <a href="#quality">质量</a>
+  </nav>
+
+  <div class="container">
+    <!-- Hero -->
+    <header class="hero">
+      <h1>JARVIS MVP</h1>
+      <div class="subtitle">TASK 任务拆分文档 / 阶段3 ATOMIZE</div>
+      <div class="meta">
+        <span><strong>创建:</strong>2026-08-01</span>
+        <span><strong>原则:</strong>自底向上 · 独立编译 · 独立验收</span>
+      </div>
+    </header>
+
+    <!-- Stats -->
+    <div class="stats">
+      <div class="stat-card">
+        <div class="stat-value">20</div>
+        <div class="stat-label">原子任务</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value">6</div>
+        <div class="stat-label">层级分层</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value">3</div>
+        <div class="stat-label">开发周</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value">100%</div>
+        <div class="stat-label">功能覆盖</div>
+      </div>
+    </div>
+
+    <!-- 层级总览 -->
+    <section id="layers">
+      <h2 class="section-title">任务层级总览</h2>
+      <div class="layers-grid" id="layersGrid"></div>
+    </section>
+
+    <!-- 任务详述 -->
+    <section id="tasks">
+      <h2 class="section-title">原子任务详述 (T1 ~ T20)</h2>
+      <div class="tasks-container" id="tasksContainer"></div>
+    </section>
+
+    <!-- 路线图 -->
+    <section id="roadmap">
+      <h2 class="section-title">任务执行顺序 Roadmap</h2>
+      <div class="roadmap">
+        <div class="roadmap-week">
+          <div class="week-title">WEEK 1 · Layer 0 + Layer 1 — MVP 雏形 (能聊天了!)</div>
+          <div class="week-content">
+            <div class="week-day"><strong>Day 1:</strong>T1 + T2</div>
+            <div class="week-day"><strong>Day 2:</strong>T3 + T4</div>
+            <div class="week-day"><strong>Day 3-4:</strong>T5 + T6</div>
+            <div class="week-day"><strong>Day 5:</strong>T7 + T8 + Bug Fix → 周末测"打字聊天+双人格+置信度+重生成"</div>
+          </div>
+        </div>
+        <div class="roadmap-week">
+          <div class="week-title">WEEK 2 · Layer 2 + Layer 3 — 多模态 & 工具全部就绪</div>
+          <div class="week-content">
+            <div class="week-day"><strong>Day 6:</strong>T9 + T10 + T11 (三路并行, 工具三连)</div>
+            <div class="week-day"><strong>Day 7-8:</strong>T12 + T13 + T14 (三路并行, 语音+图像三连)</div>
+            <div class="week-day"><strong>Day 9-10:</strong>联调 + 修 Bug → 周末测完 F1~F17 所有功能</div>
+          </div>
+        </div>
+        <div class="roadmap-week">
+          <div class="week-title">WEEK 3 · Layer 4 + Layer 5 — 自动化 + 交付</div>
+          <div class="week-content">
+            <div class="week-day"><strong>Day 11:</strong>T15 (引擎 Core)</div>
+            <div class="week-day"><strong>Day 12:</strong>T16 (调度器 + Webhook)</div>
+            <div class="week-day"><strong>Day 13:</strong>T17 (可视化编辑器 + 5 模板)</div>
+            <div class="week-day"><strong>Day 14:</strong>T18 (列表 + 日志)</div>
+            <div class="week-day"><strong>Day 15:</strong>T19 (HUD 细节打磨)</div>
+            <div class="week-day"><strong>Day 16-17:</strong>T20 (全量验收 + README + 修 Bug)</div>
+            <div class="week-day"><strong>Day 18:</strong>✅ MVP 正式交付 + 开 Phase 2 立项 (手势互动!)</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 质量门控 -->
+    <section id="quality">
+      <h2 class="section-title">质量门控</h2>
+      <div class="quality-grid">
+        <div class="quality-card">
+          <h4>3.1 拆分完整性</h4>
+          <ul class="quality-list">
+            <li>所有 CONSENSUS 的 F1~F20 功能至少被 1 个任务覆盖 (20/20 ✅)</li>
+            <li>没有任务范围过大 (单任务编码 ≤ 1 天, T19 = 2 天可接受)</li>
+          </ul>
+        </div>
+        <div class="quality-card">
+          <h4>3.2 依赖合理性</h4>
+          <ul class="quality-list">
+            <li>无循环依赖 (依赖图拓扑排序可完全执行)</li>
+            <li>最底层 T1 无依赖;最顶层 T20 无前置外漏依赖</li>
+          </ul>
+        </div>
+        <div class="quality-card">
+          <h4>3.3 可验证性</h4>
+          <ul class="quality-list">
+            <li>每个 T 都有明确的「验收标准」,均可手动验证</li>
+            <li>每个 T 的输出契约都有具体文件/接口,可 ls 或 Postman 查看</li>
+          </ul>
+        </div>
+        <div class="quality-card">
+          <h4>3.4 依赖速查清单</h4>
+          <ul class="quality-list">
+            <li class="pending">T1 → T2/T3/T4 依赖正确</li>
+            <li class="pending">T6 依赖 T3(Settings)/T5(UI) 都正确</li>
+            <li class="pending">T15 依赖了所有 6 类步骤的底层实现</li>
+            <li class="pending">T20 是最后一个任务,依赖链完整</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </div>
+
+<script>
+  const layers = [
+    { name: "Layer 0 - 项目脚手架", desc: "基础设施", tasks: ["T1 项目初始化", "T2 数据库层", "T3 认证与设置", "T4 主题系统"] },
+    { name: "Layer 1 - 对话核心", desc: "聊天能力", tasks: ["T5 聊天 UI", "T6 聊天 API + AI SDK + 人格", "T7 记忆模块", "T8 消息增强"] },
+    { name: "Layer 2 - 三大工具", desc: "工具集成", tasks: ["T9 Web 搜索工具", "T10 文件读取工具", "T11 日历集成"] },
+    { name: "Layer 3 - 多模态", desc: "语音与图像", tasks: ["T12 语音输入输出", "T13 图像识别", "T14 图像生成"] },
+    { name: "Layer 4 - 工作流自动化", desc: "自动化引擎", tasks: ["T15 工作流引擎 Core", "T16 调度器与Webhook", "T17 可视化编辑器", "T18 工作流列表与日志"] },
+    { name: "Layer 5 - 整合与交付", desc: "收尾交付", tasks: ["T19 HUD 细节打磨", "T20 全量验收与文档"] }
+  ];
+
+  const tasks = [
+    { id: "T1", title: "项目初始化 & 脚手架", priority: "P0", pre: [], post: ["T2","T3","T4"],
+      input: "空目录 D:\\JARVIS\\, Windows 系统, 用户已装 Node.js ≥ 20",
+      output: "package.json + pnpm-lock.yaml + next.config.ts + 启动脚本 + .env.example + README.md 第一章",
+      acceptance: "pnpm install 无报错;pnpm dev 启动后访问 localhost:3000 看到 \"Hello JARVIS\" 占位页" },
+    { id: "T2", title: "数据库层 (Schema + CRUD + 自动备份)", priority: "P0", pre: ["T1"], post: ["T3","T11","T15"],
+      input: "T1 已完成, Drizzle + better-sqlite3 已装",
+      output: "schema.ts (10张表) + repo.ts (CRUD) + init.ts (建表) + backup.ts (自动备份7天)",
+      acceptance: "建表脚本后 data/jarvis.db 生成,10张表可见;settings 表有1行默认值;重复启动不重复建表" },
+    { id: "T3", title: "认证 & 设置 (Settings API)", priority: "P0", pre: ["T1","T2"], post: ["T6","T11","T14"],
+      input: "T1、T2 完成",
+      output: "GET/PUT /api/settings + POST /api/auth/login + 设置页 UI (6卡片+试听+LINKED/OFFLINE指示灯)",
+      acceptance: "保存 Key 后刷新仍在,显示掩码;指示灯正确;开启密码后刷新需重登录" },
+    { id: "T4", title: "主题系统 & HUD 外壳", priority: "P0", pre: ["T1"], post: ["T5","T19"],
+      input: "T1 完成, tailwind.config.ts 已存在",
+      output: "darkHud + lightClean 双主题 + HudShell (4角L装饰+扫描线) + ThemeProvider + ThemeToggle",
+      acceptance: "两种主题切换无错位;状态标签颜色随人格切换;字体正确;4角装饰全页存在" },
+    { id: "T5", title: "聊天界面 (UI 框架)", priority: "P0", pre: ["T4"], post: ["T6","T12","T13"],
+      input: "T4 已完成 (HUD外壳可用)",
+      output: "左栏会话列表 + 右栏消息气泡流 + Composer (多行输入+麦克风+上传占位) + MessageBubble",
+      acceptance: "新建/切换会话正确;左右栏比例合理;输入框能打字;长消息自动滚动;会话列表持久化" },
+    { id: "T6", title: "聊天 API + LLM 接入 + 双人格", priority: "P0", pre: ["T3","T5"], post: ["T7","T8","T9","T10","T13","T14","T15"],
+      input: "T3 (Settings)、T5 (UI) 完成",
+      output: "client.ts + personalities/jarvis.ts + friday.ts + tool-registry.ts + chat-stream.ts + POST /api/chat (SSE流)",
+      acceptance: "问\"你是谁\":JARVIS答管家风格+叫先生,FRIDAY答干练风格+叫老板;连续3轮记忆正确;SSE可见text-delta" },
+    { id: "T7", title: "记忆模块 (短期上下文 + 长期记忆)", priority: "P1", pre: ["T2","T6"], post: [],
+      input: "T2、T6 完成",
+      output: "短期上下文 (最近30轮) + 长期记忆抽取 (LLM判别) + 记忆注入 (importance≥3) + last_accessed_at更新",
+      acceptance: "说\"我姓王,叫我王先生\" → 下轮 JARVIS 称\"王先生\";重启后仍记得;long_term_memory 表新增行" },
+    { id: "T8", title: "消息增强 (置信度 + 操作按钮)", priority: "P1", pre: ["T5","T6"], post: ["T12"],
+      input: "T5、T6 完成",
+      output: "4按钮 (朗读/重生成/复制/记住) + 置信度能量条 (0~100, <30加推测提示) + SSE confidence 事件",
+      acceptance: "4按钮可点击;重生成换回答;复制正常;置信度条颜色正确 (低红/中黄/高青)" },
+    { id: "T9", title: "Web 搜索工具", priority: "P1", pre: ["T6"], post: ["T15"],
+      input: "T6 tool-registry 已就绪",
+      output: "search.ts + /api/tools/search (Brave Search API, 8条结果, 未配Key降级DuckDuckGo)",
+      acceptance: "说\"今天有什么新闻\" → AI 回答带来源链接;链接是真实新闻;API 可 Postman 测通" },
+    { id: "T10", title: "文件读取工具", priority: "P1", pre: ["T6","T5"], post: ["T15"],
+      input: "T6 tool-registry 已就绪, T5 Composer 上传占位按钮",
+      output: "file.ts + /api/tools/file/read (支持 txt/md/csv/json/docx/pdf, 拖放+点击上传)",
+      acceptance: "上传.txt并问\"帮我总结这个文件\" → AI 正确回答;message_attachments 表新增记录" },
+    { id: "T11", title: "日历集成 (本地 + 飞书 + Google)", priority: "P1", pre: ["T2","T3"], post: ["T15"],
+      input: "T2、T3 完成",
+      output: "calendar.ts + 日历页 (月视图) + 飞书/Google OAuth + 合并视图三色 + 工具注册",
+      acceptance: "本地增删改正确;飞书授权后能拉日程;合并视图三色正确;说\"明天3点加个会\" → 真创建日程" },
+    { id: "T12", title: "语音输入输出 (双音色预设)", priority: "P1", pre: ["T5","T8"], post: ["T15","T19"],
+      input: "T5、T8 完成",
+      output: "MicButton (Web Speech Recognition) + PlaybackBar (speechSynthesis) + 双音色预设 + 设置开关",
+      acceptance: "Ctrl+Space 说\"你好\"输入框出字;🔊能听到声音;男女声对应人格;试听正常;语速音调生效" },
+    { id: "T13", title: "图像识别 (AI看图)", priority: "P1", pre: ["T5","T6"], post: [],
+      input: "T5、T6 完成",
+      output: "ImageUploader (点击/粘贴/拖放, 自动压缩≤10MB) + base64存储 + 多模态消息拼接 + ImageViewer",
+      acceptance: "上传\"Hello JARVIS\"截图问\"图里写了什么\" → AI回答正确;图正确显示,点击能放大" },
+    { id: "T14", title: "图像生成 (DALL-E 3 + 成本确认)", priority: "P1", pre: ["T3","T6"], post: ["T15"],
+      input: "T3、T6 完成",
+      output: "generate.ts + /api/image/generate + 成本确认HUD Dialog (AFFIRMATIVE/NEGATIVE) + 下载按钮",
+      acceptance: "说\"画一只猫坐在月球\" → 弹成本提示 → 确认后约20秒出图;下载可用;关确认后不再弹" },
+    { id: "T15", title: "工作流引擎 Core (状态机 + 步骤注册表)", priority: "P0", pre: ["T2","T6","T9","T10","T11","T12","T14"], post: ["T16","T17","T18"],
+      input: "T2、T6、T9、T10、T11、T12、T14 完成",
+      output: "types.ts + step-registry.ts (6种步骤) + engine.ts (BFS拓扑, 重试3次, 循环上限20) + 日志落表",
+      acceptance: "构造\"搜索→AI总结→朗读\"3步JSON, engine.run() 全成功,日志3条success;condition走true正常" },
+    { id: "T16", title: "调度器 node-cron + Webhook 端点", priority: "P0", pre: ["T15"], post: [],
+      input: "T15 完成",
+      output: "scheduler.ts (启动加载cron任务, 实时启停) + /api/workflow/webhook/:hookId + 全局并发上限(默认5)",
+      acceptance: "新建cron=\"* * * * *\"测试工作流 → 1分钟内出现1条success;Webhook用curl测能触发" },
+    { id: "T17", title: "可视化编辑器 (React Flow + 5 模板)", priority: "P0", pre: ["T15"], post: ["T18"],
+      input: "T15 完成;React Flow 已安装",
+      output: "3栏布局 (BlockPalette/FlowEditor/PropertyPanel) + 拖拽连线 + 工具栏 + 5模板 + 变量选择器",
+      acceptance: "导入\"每日晨报\"模板节点正确,测试成功;拖拽\"发送通知\"节点连线保存无校验错误" },
+    { id: "T18", title: "工作流列表与执行日志", priority: "P1", pre: ["T15","T17"], post: [],
+      input: "T15、T17 完成",
+      output: "WorkflowList (卡片+开关+3操作) + RunLogViewer (时间线+展开折叠+重跑) + 搜索筛选 + SSE进度",
+      acceptance: "创建2个工作流 → 列表2卡;切开关暂停不触发;日志显示每步输入输出;失败点重跑能重新执行" },
+    { id: "T19", title: "HUD 细节打磨 (启动/扫描/快捷芯片/频道切换)", priority: "P1", pre: ["T4","T12","T14","T6"], post: ["T20"],
+      input: "T4、T12、T14、T6 完成",
+      output: "HudLoading (扫描环+粒子圈) + 5快捷芯片 + 逐字扫描效果 + 战甲分析圈 + 频道切换 + 按钮光晕",
+      acceptance: "首访有启动动画;切会话有频道切换;AI消息逐字扫描;Loading是战甲圈;按钮有光晕" },
+    { id: "T20", title: "全量验收与交付文档", priority: "P0", pre: ["T18","T19"], post: [],
+      input: "所有 T1~T19 完成",
+      output: "全量验收测试报告 + README完善 (图文教程+FAQ) + Bug修复 + backups目录 + .bat脚本试跑",
+      acceptance: "新电脑从0走README:30分钟内能跑起来 + 完成§6全部验收步骤通过" }
+  ];
+
+  // 渲染层级
+  const layersGrid = document.getElementById('layersGrid');
+  layers.forEach(layer => {
+    const taskChips = layer.tasks.map(t => {
+      const id = t.split(' ')[0];
+      return `<a href="#task-${id}" class="task-chip">${t}</a>`;
+    }).join('');
+    layersGrid.innerHTML += `
+      <div class="layer-card">
+        <div class="layer-header">
+          <div class="layer-name">${layer.name}</div>
+          <div class="layer-badge">${layer.desc}</div>
+        </div>
+        <div class="layer-tasks">${taskChips}</div>
+      </div>
+    `;
+  });
+
+  // 渲染任务
+  const tasksContainer = document.getElementById('tasksContainer');
+  tasks.forEach(t => {
+    const preTags = t.pre.length
+      ? t.pre.map(p => `<span class="dep-tag pre">${p}</span>`).join('')
+      : '<span class="dep-tag none">无</span>';
+    const postTags = t.post.length
+      ? t.post.map(p => `<span class="dep-tag post">${p}</span>`).join('')
+      : '<span class="dep-tag none">无</span>';
+    tasksContainer.innerHTML += `
+      <div class="task-card" id="task-${t.id}">
+        <div class="task-header">
+          <div class="task-id">${t.id}</div>
+          <div class="priority-badge ${t.priority.toLowerCase()}">${t.priority}</div>
+        </div>
+        <div class="task-title">${t.title}</div>
+        <div class="task-meta">
+          <div class="meta-row">
+            <div class="meta-label">输入</div>
+            <div class="meta-value">${t.input}</div>
+          </div>
+          <div class="meta-row">
+            <div class="meta-label">输出</div>
+            <div class="meta-value">${t.output}</div>
+          </div>
+          <div class="meta-row">
+            <div class="meta-label">前置</div>
+            <div class="meta-value"><div class="deps">${preTags}</div></div>
+          </div>
+          <div class="meta-row">
+            <div class="meta-label">后置</div>
+            <div class="meta-value"><div class="deps">${postTags}</div></div>
+          </div>
+          <div class="meta-row">
+            <div class="meta-label">验收</div>
+            <div class="meta-value acceptance">${t.acceptance}</div>
+          </div>
+        </div>
+      </div>
+    `;
+  });
+</script>
+</body>
+</html>
